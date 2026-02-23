@@ -87,10 +87,28 @@ export default function GalleryClientShell({ subdir, images }: GalleryClientShel
     [subdir, selected]
   );
 
+  const handleSelectAll = useCallback(() => {
+    if (selected.size > 0) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(images.map((img) => img.filename)));
+    }
+  }, [selected.size, images]);
+
   const dismissToast = useCallback(() => setToast(null), []);
 
   return (
     <>
+      {images.length > 0 && (
+        <div className="flex justify-end mb-3">
+          <button
+            onClick={handleSelectAll}
+            className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors"
+          >
+            {selected.size > 0 ? "Unselect All" : "Select All"}
+          </button>
+        </div>
+      )}
       <GalleryGrid
         subdir={subdir}
         images={images}
