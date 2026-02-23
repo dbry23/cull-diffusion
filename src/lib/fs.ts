@@ -27,7 +27,7 @@ export function listSubdirs(dir: string): string[] {
   return entries
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
-    .sort();
+    .sort((a, b) => b.localeCompare(a));
 }
 
 export interface ImageEntry {
