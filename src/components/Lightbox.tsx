@@ -7,6 +7,8 @@ interface LightboxProps {
   subdir: string;
   images: ImageEntry[];
   currentIndex: number;
+  isSelected: boolean;
+  onToggle: () => void;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -16,6 +18,8 @@ export default function Lightbox({
   subdir,
   images,
   currentIndex,
+  isSelected,
+  onToggle,
   onClose,
   onPrev,
   onNext,
@@ -134,9 +138,38 @@ export default function Lightbox({
         </svg>
       </button>
 
-      {/* Filename */}
-      <div className="absolute bottom-4 left-0 right-0 text-center text-white/60 text-xs px-4 truncate">
-        {current.filename}
+      {/* Bottom bar: checkbox toggle + filename */}
+      <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-3 px-4">
+        <button
+          onClick={onToggle}
+          aria-label={isSelected ? "Uncheck image" : "Check image"}
+          className="shrink-0"
+        >
+          <div
+            className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-colors shadow ${
+              isSelected
+                ? "bg-blue-500 border-blue-500"
+                : "bg-white/20 border-white/60 hover:border-white"
+            }`}
+          >
+            {isSelected && (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="white"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            )}
+          </div>
+        </button>
+        <span className="text-white/60 text-xs truncate">{current.filename}</span>
       </div>
     </div>
   );

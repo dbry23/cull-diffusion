@@ -124,6 +124,8 @@ export default function GalleryClientShell({ subdir, images }: GalleryClientShel
           subdir={subdir}
           images={images}
           currentIndex={lightboxIndex}
+          isSelected={selected.has(images[lightboxIndex].filename)}
+          onToggle={() => handleToggle(images[lightboxIndex].filename)}
           onClose={handleCloseLightbox}
           onPrev={handlePrev}
           onNext={handleNext}
