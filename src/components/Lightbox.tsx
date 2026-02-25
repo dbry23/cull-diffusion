@@ -14,6 +14,15 @@ interface LightboxProps {
   onNext: () => void;
 }
 
+const MIN_SCALE = 1;
+const MAX_SCALE = 5;
+
+function getPinchDistance(touches: React.TouchList): number {
+  const dx = touches[0].clientX - touches[1].clientX;
+  const dy = touches[0].clientY - touches[1].clientY;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
 export default function Lightbox({
   subdir,
   images,
@@ -24,10 +33,37 @@ export default function Lightbox({
   onPrev,
   onNext,
 }: LightboxProps) {
-  const touchStartX = useRef<number | null>(null);
-  const current = images[currentIndex];
-  const imageSrc = `/api/image?path=${encodeURIComponent(subdir)}/${encodeURIComponent(current.filename)}`;
+  const imgRef = useRef<HTMLImageElement>(null);
 
+  // Transform state kept in refs so updates go directly to the DOM
+  // without triggering React re-renders on every touchmove.
+  const scaleRef = useRef(1);
+  const translateRef = useRef({ x: 0, y: 0 });
+
+  // Touch interaction refs
+  const pinchRef = useRef<{ dist: number; scale: number } | null>(null);
+  const panRef = useRef<{ startX: number; startY: number; startTx: number; startTy: number } | null>(null);
+  const swipeStartXRef = useRef<number | null>(null);
+  const lastTapRef = useRef<number>(0);
+
+  function applyTransform() {
+    if (!imgRef.current) return;
+    const { x, y } = translateRef.current;
+    imgRef.current.style.transform = `translate(${x}px, ${y}px) scale(${scaleRef.current})`;
+  }
+
+  function resetTransform() {
+    scaleRef.current = 1;
+    translateRef.current = { x: 0, y: 0 };
+    applyTransform();
+  }
+
+  // Reset zoom whenever the displayed image changes
+  useEffect(() => {
+    resetTransform();
+  }, [currentIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Body scroll lock
   useEffect(() => {
     document.body.style.overflow = "hidden";
     return () => {
@@ -35,6 +71,7 @@ export default function Lightbox({
     };
   }, []);
 
+  // Keyboard navigation
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -45,19 +82,105 @@ export default function Lightbox({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose, onPrev, onNext]);
 
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-black flex items-center justify-center"
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0].clientX;
-      }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null) return;
-        const delta = e.changedTouches[0].clientX - touchStartX.current;
+  function handleTouchStart(e: React.TouchEvent) {
+    if (e.touches.length === 2) {
+      // Begin pinch — record starting distance and current scale
+      pinchRef.current = {
+        dist: getPinchDistance(e.touches),
+        scale: scaleRef.current,
+      };
+      swipeStartXRef.current = null;
+      panRef.current = null;
+    } else if (e.touches.length === 1) {
+      pinchRef.current = null;
+      const touch = e.touches[0];
+      swipeStartXRef.current = touch.clientX;
+      panRef.current = {
+        startX: touch.clientX,
+        startY: touch.clientY,
+        startTx: translateRef.current.x,
+        startTy: translateRef.current.y,
+      };
+
+      // Double-tap → reset zoom
+      const now = Date.now();
+      if (now - lastTapRef.current < 300) {
+        resetTransform();
+        lastTapRef.current = 0;
+      } else {
+        lastTapRef.current = now;
+      }
+    }
+  }
+
+  function handleTouchMove(e: React.TouchEvent) {
+    if (e.touches.length === 2 && pinchRef.current) {
+      // Pinch to zoom
+      const newDist = getPinchDistance(e.touches);
+      scaleRef.current = Math.min(
+        MAX_SCALE,
+        Math.max(MIN_SCALE, pinchRef.current.scale * (newDist / pinchRef.current.dist))
+      );
+      applyTransform();
+    } else if (e.touches.length === 1 && scaleRef.current > 1 && panRef.current) {
+      // Pan while zoomed in
+      const touch = e.touches[0];
+      translateRef.current = {
+        x: panRef.current.startTx + touch.clientX - panRef.current.startX,
+        y: panRef.current.startTy + touch.clientY - panRef.current.startY,
+      };
+      applyTransform();
+    }
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    // One finger lifted during a pinch — transition remaining finger to pan mode
+    if (e.touches.length === 1 && pinchRef.current) {
+      pinchRef.current = null;
+      const touch = e.touches[0];
+      panRef.current = {
+        startX: touch.clientX,
+        startY: touch.clientY,
+        startTx: translateRef.current.x,
+        startTy: translateRef.current.y,
+      };
+      swipeStartXRef.current = touch.clientX;
+      return;
+    }
+
+    // All fingers lifted
+    if (e.touches.length === 0) {
+      const wasPinch = pinchRef.current !== null;
+      pinchRef.current = null;
+      panRef.current = null;
+
+      // Snap back if somehow below minimum
+      if (scaleRef.current < MIN_SCALE) {
+        scaleRef.current = MIN_SCALE;
+        translateRef.current = { x: 0, y: 0 };
+        applyTransform();
+      }
+
+      // Swipe navigation: only when this was a single-finger gesture at 1× zoom
+      if (!wasPinch && scaleRef.current === 1 && swipeStartXRef.current !== null) {
+        const delta = e.changedTouches[0].clientX - swipeStartXRef.current;
         if (delta > 50) onPrev();
         else if (delta < -50) onNext();
-        touchStartX.current = null;
-      }}
+      }
+
+      swipeStartXRef.current = null;
+    }
+  }
+
+  const current = images[currentIndex];
+  const imageSrc = `/api/image?path=${encodeURIComponent(subdir)}/${encodeURIComponent(current.filename)}`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black flex items-center justify-center touch-none"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
     >
       {/* Close button */}
       <button
@@ -108,11 +231,13 @@ export default function Lightbox({
         </svg>
       </button>
 
-      {/* Image */}
+      {/* Image — transform applied directly via ref for smooth gesture response */}
       <img
+        ref={imgRef}
         src={imageSrc}
         alt={current.filename}
         className="max-w-full max-h-full object-contain select-none"
+        style={{ transformOrigin: "center center" }}
         draggable={false}
       />
 
