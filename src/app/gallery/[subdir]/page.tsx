@@ -1,5 +1,5 @@
 import { getSourceDir } from "@/lib/env";
-import { isSafeSegment, safeJoin, listImages, ImageEntry } from "@/lib/fs";
+import { isSafeSegment, safeJoin, listImages, readActionsFile, ImageEntry, type Action } from "@/lib/fs";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import GalleryClientShell from "@/components/GalleryClientShell";
@@ -19,6 +19,7 @@ export default async function GalleryPage({
   }
 
   let images: ImageEntry[] = [];
+  let completedActions: Record<string, Action> = {};
   let error: string | null = null;
 
   try {
@@ -30,6 +31,7 @@ export default async function GalleryPage({
     }
 
     images = listImages(subdirPath);
+    completedActions = readActionsFile(subdirPath);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "NEXT_NOT_FOUND") throw e;
     error = e instanceof Error ? e.message : "Could not load images";
@@ -65,7 +67,7 @@ export default async function GalleryPage({
           {error}
         </div>
       ) : (
-        <GalleryClientShell subdir={subdir} images={images} />
+        <GalleryClientShell subdir={subdir} images={images} completedActions={completedActions} />
       )}
     </main>
   );

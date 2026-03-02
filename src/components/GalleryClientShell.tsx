@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { ImageEntry } from "@/lib/fs";
+import { ImageEntry, type Action } from "@/lib/fs";
 import GalleryGrid from "./GalleryGrid";
 import Lightbox from "./Lightbox";
 import SaveButton from "./SaveButton";
@@ -11,26 +11,41 @@ import Toast from "./Toast";
 interface GalleryClientShellProps {
   subdir: string;
   images: ImageEntry[];
+  completedActions: Record<string, Action>;
 }
 
-export default function GalleryClientShell({ subdir, images }: GalleryClientShellProps) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+export default function GalleryClientShell({
+  subdir,
+  images,
+  completedActions: initialCompleted,
+}: GalleryClientShellProps) {
+  // pending: set by user, not yet applied
+  const [pending, setPending] = useState<Map<string, Action>>(new Map());
+  // completed: loaded from actions.txt (read-only — cannot be changed)
+  const [completed, setCompleted] = useState<Map<string, Action>>(
+    () => new Map(Object.entries(initialCompleted))
+  );
+
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
-  const handleToggle = useCallback((filename: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(filename)) {
-        next.delete(filename);
-      } else {
-        next.add(filename);
-      }
-      return next;
-    });
-  }, []);
+  const handleSetAction = useCallback(
+    (filename: string, action: Action) => {
+      if (completed.has(filename)) return; // completed actions are read-only
+      setPending((prev) => {
+        const next = new Map(prev);
+        if (next.get(filename) === action) {
+          next.delete(filename); // toggle off
+        } else {
+          next.set(filename, action);
+        }
+        return next;
+      });
+    },
+    [completed]
+  );
 
   const handleOpenLightbox = useCallback((index: number) => {
     setLightboxIndex(index);
@@ -50,8 +65,8 @@ export default function GalleryClientShell({ subdir, images }: GalleryClientShel
     setLightboxIndex(null);
   }, []);
 
-  const handleSave = useCallback(
-    async (folderName: string) => {
+  const handleApply = useCallback(
+    async (folderName: string | null) => {
       setIsSubmitting(true);
       try {
         const res = await fetch("/api/save", {
@@ -59,83 +74,77 @@ export default function GalleryClientShell({ subdir, images }: GalleryClientShel
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             subdir,
-            filenames: Array.from(selected),
+            actions: Object.fromEntries(pending),
             destFolder: folderName,
           }),
         });
 
         const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Apply failed");
 
-        if (!res.ok) {
-          throw new Error(data.error ?? "Save failed");
-        }
-
-        setSaveModalOpen(false);
-        setToast({
-          message: `Copied ${data.copied} image(s) to "${folderName}"`,
-          type: "success",
+        // Move all pending actions into completed (now read-only)
+        setCompleted((prev) => {
+          const next = new Map(prev);
+          for (const [f, a] of pending) next.set(f, a);
+          return next;
         });
+        setPending(new Map());
+        setApplyModalOpen(false);
+
+        const parts: string[] = [];
+        if (data.saved > 0) parts.push(`${data.saved} saved`);
+        if (data.redone > 0) parts.push(`${data.redone} redo`);
+        if (data.deleted > 0) parts.push(`${data.deleted} deleted`);
+        setToast({ message: `Applied: ${parts.join(", ")}`, type: "success" });
       } catch (e) {
         setToast({
-          message: e instanceof Error ? e.message : "Save failed",
+          message: e instanceof Error ? e.message : "Apply failed",
           type: "error",
         });
       } finally {
         setIsSubmitting(false);
       }
     },
-    [subdir, selected]
+    [subdir, pending]
   );
-
-  const handleSelectAll = useCallback(() => {
-    if (selected.size > 0) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(images.map((img) => img.filename)));
-    }
-  }, [selected.size, images]);
 
   const dismissToast = useCallback(() => setToast(null), []);
 
+  const pendingCounts = { save: 0, redo: 0, delete: 0 };
+  for (const action of pending.values()) pendingCounts[action]++;
+
   return (
     <>
-      {images.length > 0 && (
-        <div className="flex justify-end mb-3">
-          <button
-            onClick={handleSelectAll}
-            className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors"
-          >
-            {selected.size > 0 ? "Unselect All" : "Select All"}
-          </button>
-        </div>
-      )}
       <GalleryGrid
         subdir={subdir}
         images={images}
-        selected={selected}
-        onToggle={handleToggle}
+        pending={pending}
+        completed={completed}
+        onSetAction={handleSetAction}
         onOpenLightbox={handleOpenLightbox}
       />
 
-      <SaveButton count={selected.size} onClick={() => setSaveModalOpen(true)} />
+      <SaveButton count={pending.size} onClick={() => setApplyModalOpen(true)} />
 
       {lightboxIndex !== null && (
         <Lightbox
           subdir={subdir}
           images={images}
           currentIndex={lightboxIndex}
-          isSelected={selected.has(images[lightboxIndex].filename)}
-          onToggle={() => handleToggle(images[lightboxIndex].filename)}
+          pendingAction={pending.get(images[lightboxIndex].filename) ?? null}
+          completedAction={completed.get(images[lightboxIndex].filename) ?? null}
+          onSetAction={(action) => handleSetAction(images[lightboxIndex].filename, action)}
           onClose={handleCloseLightbox}
           onPrev={handlePrev}
           onNext={handleNext}
         />
       )}
 
-      {saveModalOpen && (
+      {applyModalOpen && (
         <SaveModal
-          onSubmit={handleSave}
-          onClose={() => setSaveModalOpen(false)}
+          pendingCounts={pendingCounts}
+          onSubmit={handleApply}
+          onClose={() => setApplyModalOpen(false)}
           isSubmitting={isSubmitting}
         />
       )}

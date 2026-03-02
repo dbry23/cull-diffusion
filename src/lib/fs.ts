@@ -1,7 +1,13 @@
 import fs from "fs";
 import path from "path";
+import os from "os";
 
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png"]);
+
+export type Action = "save" | "redo" | "delete";
+
+const VALID_ACTIONS = new Set<Action>(["save", "redo", "delete"]);
+const ACTIONS_FILENAME = "actions.txt";
 
 export function isSafeSegment(segment: string): boolean {
   return (
@@ -53,4 +59,56 @@ export function listImages(dir: string): ImageEntry[] {
 export function isImageFile(filename: string): boolean {
   const ext = path.extname(filename).toLowerCase();
   return IMAGE_EXTENSIONS.has(ext);
+}
+
+export function readActionsFile(subdirPath: string): Record<string, Action> {
+  const filePath = path.join(subdirPath, ACTIONS_FILENAME);
+  if (!fs.existsSync(filePath)) return {};
+
+  const content = fs.readFileSync(filePath, "utf-8");
+  const result: Record<string, Action> = {};
+
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const colonIdx = trimmed.lastIndexOf(": ");
+    if (colonIdx === -1) continue;
+    const filename = trimmed.slice(0, colonIdx);
+    const action = trimmed.slice(colonIdx + 2) as Action;
+    if (VALID_ACTIONS.has(action)) {
+      result[filename] = action;
+    }
+  }
+
+  return result;
+}
+
+export function writeActionsFile(
+  subdirPath: string,
+  actions: Record<string, Action>
+): void {
+  const filePath = path.join(subdirPath, ACTIONS_FILENAME);
+  const entries = Object.entries(actions);
+  if (entries.length === 0) {
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    return;
+  }
+  const lines = entries.map(([filename, action]) => `${filename}: ${action}`);
+  fs.writeFileSync(filePath, lines.join("\n") + "\n", "utf-8");
+}
+
+export function moveToTrash(filePath: string): void {
+  const filename = path.basename(filePath);
+  const trashDir = path.join(os.homedir(), ".Trash");
+  const ext = path.extname(filename);
+  const base = path.basename(filename, ext);
+
+  let destPath = path.join(trashDir, filename);
+  let n = 2;
+  while (fs.existsSync(destPath)) {
+    destPath = path.join(trashDir, `${base} ${n}${ext}`);
+    n++;
+  }
+
+  fs.renameSync(filePath, destPath);
 }

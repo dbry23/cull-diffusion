@@ -1,21 +1,23 @@
 "use client";
 
-import { ImageEntry } from "@/lib/fs";
+import { ImageEntry, type Action } from "@/lib/fs";
 import ImageTile from "./ImageTile";
 
 interface GalleryGridProps {
   subdir: string;
   images: ImageEntry[];
-  selected: Set<string>;
-  onToggle: (filename: string) => void;
+  pending: Map<string, Action>;
+  completed: Map<string, Action>;
+  onSetAction: (filename: string, action: Action) => void;
   onOpenLightbox: (index: number) => void;
 }
 
 export default function GalleryGrid({
   subdir,
   images,
-  selected,
-  onToggle,
+  pending,
+  completed,
+  onSetAction,
   onOpenLightbox,
 }: GalleryGridProps) {
   if (images.length === 0) {
@@ -34,8 +36,9 @@ export default function GalleryGrid({
           subdir={subdir}
           filename={image.filename}
           mtime={image.mtime}
-          isSelected={selected.has(image.filename)}
-          onToggle={() => onToggle(image.filename)}
+          pendingAction={pending.get(image.filename) ?? null}
+          completedAction={completed.get(image.filename) ?? null}
+          onSetAction={(action) => onSetAction(image.filename, action)}
           onOpenLightbox={() => onOpenLightbox(index)}
         />
       ))}

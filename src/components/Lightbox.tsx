@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ImageEntry } from "@/lib/fs";
+import { ImageEntry, type Action } from "@/lib/fs";
 
 interface LightboxProps {
   subdir: string;
   images: ImageEntry[];
   currentIndex: number;
-  isSelected: boolean;
-  onToggle: () => void;
+  pendingAction: Action | null;
+  completedAction: Action | null;
+  onSetAction: (action: Action) => void;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -27,12 +28,15 @@ export default function Lightbox({
   subdir,
   images,
   currentIndex,
-  isSelected,
-  onToggle,
+  pendingAction,
+  completedAction,
+  onSetAction,
   onClose,
   onPrev,
   onNext,
 }: LightboxProps) {
+  const activeAction = completedAction ?? pendingAction;
+  const isReadOnly = completedAction !== null;
   const imgRef = useRef<HTMLImageElement>(null);
 
   // Transform state kept in refs so updates go directly to the DOM
@@ -263,38 +267,41 @@ export default function Lightbox({
         </svg>
       </button>
 
-      {/* Bottom bar: checkbox toggle + filename */}
-      <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-3 px-4">
-        <button
-          onClick={onToggle}
-          aria-label={isSelected ? "Uncheck image" : "Check image"}
-          className="shrink-0"
-        >
-          <div
-            className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-colors shadow ${
-              isSelected
-                ? "bg-blue-500 border-blue-500"
-                : "bg-white/20 border-white/60 hover:border-white"
-            }`}
-          >
-            {isSelected && (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            )}
+      {/* Bottom bar: filename + action buttons */}
+      <div className="absolute bottom-4 left-0 right-0 flex flex-col items-center gap-2 px-6">
+        <span className="text-white/50 text-xs truncate max-w-full">{current.filename}</span>
+
+        {isReadOnly ? (
+          <div className={`px-4 py-1.5 rounded-full text-white text-sm font-semibold ${
+            completedAction === "save"   ? "bg-green-600" :
+            completedAction === "redo"   ? "bg-amber-600" :
+                                           "bg-red-600"
+          }`}>
+            {completedAction === "save" ? "Saved" : completedAction === "redo" ? "Redo" : "Deleted"}
           </div>
-        </button>
-        <span className="text-white/60 text-xs truncate">{current.filename}</span>
+        ) : (
+          <div className="flex gap-2">
+            {(["save", "redo", "delete"] as Action[]).map((action) => {
+              const isActive = pendingAction === action;
+              const colors = {
+                save:   isActive ? "bg-green-500 text-white" : "bg-white/15 text-white/70 hover:bg-white/25",
+                redo:   isActive ? "bg-amber-500 text-white" : "bg-white/15 text-white/70 hover:bg-white/25",
+                delete: isActive ? "bg-red-500 text-white"   : "bg-white/15 text-white/70 hover:bg-white/25",
+              };
+              return (
+                <button
+                  key={action}
+                  onClick={() => onSetAction(action)}
+                  aria-label={action}
+                  aria-pressed={isActive}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${colors[action]}`}
+                >
+                  {action === "delete" ? "Del" : action.charAt(0).toUpperCase() + action.slice(1)}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
