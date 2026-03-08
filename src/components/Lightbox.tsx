@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImageEntry, type Action } from "@/lib/fs";
 
 interface LightboxProps {
@@ -35,9 +35,21 @@ export default function Lightbox({
   onPrev,
   onNext,
 }: LightboxProps) {
-  const activeAction = completedAction ?? pendingAction;
   const isReadOnly = completedAction !== null;
   const imgRef = useRef<HTMLImageElement>(null);
+  const [sdModel, setSdModel] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSdModel(null);
+    const filename = images[currentIndex].filename;
+    if (!filename.toLowerCase().endsWith(".png")) {
+      return;
+    }
+    fetch(`/api/metadata?path=${encodeURIComponent(subdir)}/${encodeURIComponent(filename)}`)
+      .then((r) => r.json())
+      .then((data) => setSdModel(data.model ?? null))
+      .catch(() => setSdModel(null));
+  }, [currentIndex, subdir, images]);
 
   // Transform state kept in refs so updates go directly to the DOM
   // without triggering React re-renders on every touchmove.
@@ -270,6 +282,9 @@ export default function Lightbox({
       {/* Bottom bar: filename + action buttons */}
       <div className="absolute bottom-4 left-0 right-0 flex flex-col items-center gap-2 px-6">
         <span className="text-white/50 text-xs truncate max-w-full">{current.filename}</span>
+        {sdModel && (
+          <span className="text-white/40 text-xs truncate max-w-full">{sdModel}</span>
+        )}
 
         {isReadOnly ? (
           <div className={`px-4 py-1.5 rounded-full text-white text-sm font-semibold ${
