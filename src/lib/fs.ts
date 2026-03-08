@@ -45,9 +45,7 @@ export function listImages(dir: string): ImageEntry[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   return entries
     .filter((e) => {
-      if (!e.isFile()) return false;
-      const ext = path.extname(e.name).toLowerCase();
-      return IMAGE_EXTENSIONS.has(ext);
+      return e.isFile() && isImageFile(e.name);
     })
     .map((e) => {
       const stat = fs.statSync(path.join(dir, e.name));
