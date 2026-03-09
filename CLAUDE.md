@@ -1,6 +1,6 @@
-# image-picker
+# Cull Diffusion
 
-A Next.js 15 App Router web app for browsing images on a local server, tagging each image with an action (Save / Redo / Delete), and applying those actions in bulk. Primarily used on mobile.
+A Next.js 15 App Router web app for browsing AI-generated images on a local server, tagging each image with an action (Save / Redo / Delete), and applying those actions in bulk. Primarily used on mobile.
 
 ## Commands
 

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Image Picker",
-  description: "Browse and save images from your server",
+  title: "Cull Diffusion",
+  description: "Browse and cull AI-generated images from your local server",
 };
 
 export default function RootLayout({

@@ -4,7 +4,7 @@ import os from "os";
 import crypto from "crypto";
 import sharp from "sharp";
 
-const CACHE_DIR = path.join(os.tmpdir(), "image-picker-thumbs");
+const CACHE_DIR = path.join(os.tmpdir(), "cull-diffusion-thumbs");
 let cacheDirReady = false;
 
 function ensureCacheDir(): void {
