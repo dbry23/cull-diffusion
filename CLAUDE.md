@@ -18,6 +18,7 @@ npm start        # production server
 ```
 SOURCE_DIR=/absolute/path/to/source
 DEST_DIR=/absolute/path/to/dest
+ALLOWED_DEV_ORIGINS=192.168.x.x   # optional: comma-separated client IPs allowed in dev (e.g. phone's static IP for mobile on LAN)
 ```
 `SOURCE_DIR` contains named subdirectories, each holding JPEG/PNG images. The root never has images directly. `DEST_DIR` is where images are copied when the Save or Redo action is applied.
 

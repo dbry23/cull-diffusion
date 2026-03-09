@@ -1,12 +1,14 @@
 import type { NextConfig } from "next";
 
+const allowedDevOrigins = process.env.ALLOWED_DEV_ORIGINS
+  ? process.env.ALLOWED_DEV_ORIGINS.split(',').map((s) => s.trim())
+  : [];
+
 const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  allowedDevOrigins: [
-    '192.168.50.30',
-  ],
+  ...(allowedDevOrigins.length > 0 && { allowedDevOrigins }),
 };
 
 export default nextConfig;
