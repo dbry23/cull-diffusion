@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import os from "os";
+import { spawnSync } from "child_process";
 
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png"]);
 
@@ -96,17 +97,68 @@ export function writeActionsFile(
 }
 
 export function moveToTrash(filePath: string): void {
+  const platform = os.platform();
+
+  if (platform === "win32") {
+    const result = spawnSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($env:FILE_PATH, 'OnlyErrorDialogs', 'SendToRecycleBin')",
+      ],
+      { env: { ...process.env, FILE_PATH: filePath } }
+    );
+    if (result.status !== 0) {
+      throw new Error(`Failed to move file to Recycle Bin: ${result.stderr?.toString()}`);
+    }
+    return;
+  }
+
   const filename = path.basename(filePath);
-  const trashDir = path.join(os.homedir(), ".Trash");
   const ext = path.extname(filename);
   const base = path.basename(filename, ext);
 
-  let destPath = path.join(trashDir, filename);
+  let trashFilesDir: string;
+  if (platform === "darwin") {
+    trashFilesDir = path.join(os.homedir(), ".Trash");
+  } else {
+    // Linux: XDG trash spec
+    trashFilesDir = path.join(os.homedir(), ".local", "share", "Trash", "files");
+    fs.mkdirSync(trashFilesDir, { recursive: true });
+    fs.mkdirSync(path.join(os.homedir(), ".local", "share", "Trash", "info"), { recursive: true });
+  }
+
+  let destFilename = filename;
+  let destPath = path.join(trashFilesDir, destFilename);
   let n = 2;
   while (fs.existsSync(destPath)) {
-    destPath = path.join(trashDir, `${base} ${n}${ext}`);
+    destFilename = `${base} ${n}${ext}`;
+    destPath = path.join(trashFilesDir, destFilename);
     n++;
   }
 
-  fs.renameSync(filePath, destPath);
+  if (platform !== "darwin") {
+    // Write XDG .trashinfo file
+    const infoDir = path.join(os.homedir(), ".local", "share", "Trash", "info");
+    const deletionDate = new Date().toISOString().replace(/\.\d{3}Z$/, "");
+    fs.writeFileSync(
+      path.join(infoDir, `${destFilename}.trashinfo`),
+      `[Trash Info]\nPath=${filePath}\nDeletionDate=${deletionDate}\n`,
+      "utf-8"
+    );
+  }
+
+  try {
+    fs.renameSync(filePath, destPath);
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code === "EXDEV") {
+      // Cross-device move (source and trash on different filesystems)
+      fs.copyFileSync(filePath, destPath);
+      fs.unlinkSync(filePath);
+    } else {
+      throw err;
+    }
+  }
 }

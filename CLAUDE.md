@@ -43,7 +43,7 @@ ALLOWED_DEV_ORIGINS=192.168.x.x   # optional: comma-separated client IPs allowed
 | GET | `/api/thumbnail?path=subdir/file` | Serve cached sharp-resized JPEG thumbnail |
 | GET | `/api/image?path=subdir/file` | Stream full-size original image |
 | GET | `/api/dest-dirs` | List subdirectories of `DEST_DIR` |
-| POST | `/api/save` | Apply actions: copy Save→`DEST_DIR/{folder}`, copy Redo→`DEST_DIR/{folder}/redo`, move Delete→`~/.Trash`; writes `actions.txt` |
+| POST | `/api/save` | Apply actions: copy Save→`DEST_DIR/{folder}`, copy Redo→`DEST_DIR/{folder}/redo`, move Delete→OS trash; writes `actions.txt` |
 
 ## Important patterns
 
@@ -68,7 +68,7 @@ Each image in a gallery can be tagged with one of three actions. Actions have tw
 |--------|-------|------------------------|
 | Save   | Green | Copied to `DEST_DIR/{chosen folder}/` |
 | Redo   | Amber | Copied to `DEST_DIR/{chosen folder}/redo/` |
-| Delete | Red   | Moved to `~/.Trash/` (macOS only; conflict-safe: appends ` 2`, ` 3`, … before extension) |
+| Delete | Red   | Moved to OS trash (macOS: `~/.Trash/`, Linux: `~/.local/share/Trash/` XDG, Windows: Recycle Bin via PowerShell); conflict-safe: appends ` 2`, ` 3`, … before extension |
 
 **`actions.txt`** lives inside each source subdirectory (e.g. `SOURCE_DIR/vacation-2024/actions.txt`). Format: one `filename: action` entry per line. Read on gallery load; merged and rewritten after each Apply. Images with no action are never written to the file.
 
