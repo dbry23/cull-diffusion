@@ -17,7 +17,7 @@ export default async function HomePage() {
 
   return (
     <main className="max-w-4xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Image Picker</h1>
+      <h1 className="text-2xl font-bold mb-6">Cull Diffusion</h1>
 
       {error ? (
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4">
