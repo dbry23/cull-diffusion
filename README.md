@@ -90,4 +90,8 @@ Source directories should contain JPEG or PNG files. Thumbnails are generated au
 
 [Batch Diffusion](https://github.com/dbry23/batch-diffusion) — a CLI tool for unattended batch image generation via AUTOMATIC1111 Stable Diffusion WebUI. Use it to generate the images you'll cull here.
 
+## Featured On
+
+[TinyToolTown](https://www.tinytooltown.com/tools/cull-diffusion/)
+
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
