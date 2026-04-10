@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { ImageEntry, type Action } from "@/lib/fs";
 import GalleryGrid from "./GalleryGrid";
 import Lightbox from "./Lightbox";
@@ -24,6 +24,12 @@ export default function GalleryClientShell({
   // completed: loaded from actions.txt (read-only — cannot be changed)
   const [completed, setCompleted] = useState<Map<string, Action>>(
     () => new Map(Object.entries(initialCompleted))
+  );
+
+  const [isReversed, setIsReversed] = useState(false);
+  const displayedImages = useMemo(
+    () => (isReversed ? [...images].reverse() : images),
+    [images, isReversed]
   );
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -57,9 +63,9 @@ export default function GalleryClientShell({
 
   const handleNext = useCallback(() => {
     setLightboxIndex((prev) =>
-      prev !== null && prev < images.length - 1 ? prev + 1 : prev
+      prev !== null && prev < displayedImages.length - 1 ? prev + 1 : prev
     );
-  }, [images.length]);
+  }, [displayedImages.length]);
 
   const handleCloseLightbox = useCallback(() => {
     setLightboxIndex(null);
@@ -115,9 +121,19 @@ export default function GalleryClientShell({
 
   return (
     <>
+      <div className="flex items-center justify-between mb-4">
+        <button
+          onClick={() => setIsReversed(!isReversed)}
+          className="px-3 py-1 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-100 transition"
+          title={isReversed ? "Sort normal" : "Sort reversed"}
+        >
+          {isReversed ? "↑ Normal" : "↓ Reverse"}
+        </button>
+      </div>
+
       <GalleryGrid
         subdir={subdir}
-        images={images}
+        images={displayedImages}
         pending={pending}
         completed={completed}
         onSetAction={handleSetAction}
@@ -129,11 +145,11 @@ export default function GalleryClientShell({
       {lightboxIndex !== null && (
         <Lightbox
           subdir={subdir}
-          images={images}
+          images={displayedImages}
           currentIndex={lightboxIndex}
-          pendingAction={pending.get(images[lightboxIndex].filename) ?? null}
-          completedAction={completed.get(images[lightboxIndex].filename) ?? null}
-          onSetAction={(action) => handleSetAction(images[lightboxIndex].filename, action)}
+          pendingAction={pending.get(displayedImages[lightboxIndex].filename) ?? null}
+          completedAction={completed.get(displayedImages[lightboxIndex].filename) ?? null}
+          onSetAction={(action) => handleSetAction(displayedImages[lightboxIndex].filename, action)}
           onClose={handleCloseLightbox}
           onPrev={handlePrev}
           onNext={handleNext}
